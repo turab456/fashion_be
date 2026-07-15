@@ -37,7 +37,8 @@ export class ProductController {
       q,
       page,
       limit,
-      sort
+      sort,
+      status
     } = req.query;
 
     // Parse array filters
@@ -71,7 +72,8 @@ export class ProductController {
       isNewArrival: isNewArrival === "true",
       isRecommended: isRecommended === "true",
       isEditorsPick: isEditorsPick === "true",
-      q
+      q,
+      status
     };
 
     const queryOptions = { page, limit, sort };

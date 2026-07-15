@@ -32,17 +32,24 @@ export class ProductRepository {
   }
 
   async softDeleteProduct(id) {
-    // Soft delete base product
-    const product = await Product.findByIdAndUpdate(
-      id,
-      { isDeleted: true, deletedAt: new Date() },
-      { new: true }
-    );
-    // Cascade soft delete to all its variants
-    await ProductVariant.updateMany(
-      { product: id },
-      { isDeleted: true, deletedAt: new Date() }
-    );
+    const product = await Product.findById(id);
+    if (product) {
+      const timestamp = Date.now();
+      product.isDeleted = true;
+      product.deletedAt = new Date();
+      product.sku = `${product.sku}-DELETED-${timestamp}`;
+      product.slug = `${product.slug}-DELETED-${timestamp}`;
+      await product.save();
+
+      // Cascade soft delete to all its variants and free their SKUs
+      const variants = await ProductVariant.find({ product: id });
+      for (const v of variants) {
+        v.isDeleted = true;
+        v.deletedAt = new Date();
+        v.sku = `${v.sku}-DELETED-${timestamp}`;
+        await v.save();
+      }
+    }
     return product;
   }
 
@@ -70,11 +77,14 @@ export class ProductRepository {
   }
 
   async softDeleteVariant(id) {
-    return await ProductVariant.findByIdAndUpdate(
-      id,
-      { isDeleted: true, deletedAt: new Date() },
-      { new: true }
-    );
+    const variant = await ProductVariant.findById(id);
+    if (variant) {
+      variant.isDeleted = true;
+      variant.deletedAt = new Date();
+      variant.sku = `${variant.sku}-DELETED-${Date.now()}`;
+      await variant.save();
+    }
+    return variant;
   }
 
   async createAttributeValue(productAttrData) {
@@ -96,7 +106,12 @@ export class ProductRepository {
     const skip = (parseInt(page) - 1) * parseInt(limit);
 
     // 1. Build product filters
-    const productQuery = { isDeleted: false, status: "Active" };
+    const productQuery = { isDeleted: false };
+    if (filters.status && filters.status !== "all") {
+      productQuery.status = filters.status;
+    } else if (!filters.status) {
+      productQuery.status = "Active";
+    }
 
     if (filters.category) productQuery.category = filters.category;
     if (filters.subcategory) productQuery.subcategory = filters.subcategory;

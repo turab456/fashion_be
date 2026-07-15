@@ -109,6 +109,16 @@ const ProductSchema = new Schema(
     isEditorsPick: { type: Boolean, default: false },
     isExclusive: { type: Boolean, default: false },
     isLimitedEdition: { type: Boolean, default: false },
+    price: {
+      type: Number,
+      min: 0,
+      default: 350
+    },
+    salePrice: {
+      type: Number,
+      min: 0,
+      default: null
+    },
     status: {
       type: String,
       enum: ["Draft", "Active", "Scheduled", "Inactive"],

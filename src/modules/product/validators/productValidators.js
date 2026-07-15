@@ -31,8 +31,9 @@ export const validateCreateProduct = [
     .notEmpty()
     .withMessage("Product description is required"),
   body("images")
-    .isArray({ min: 1 })
-    .withMessage("At least one product showcase image is required"),
+    .optional()
+    .isArray()
+    .withMessage("Product showcase images must be an array"),
   handleValidation
 ];
 

@@ -32,6 +32,7 @@ export class ProductService {
 
     const baseProduct = await ProductRepository.createProduct({
       ...productData,
+      status: "Draft", // Always force Draft status on product creation
       slug
     });
 
@@ -67,6 +68,34 @@ export class ProductService {
     return await this.getProductById(baseProduct._id);
   }
 
+  async syncProductImages(productId) {
+    const variants = await ProductRepository.findVariantsByProductId(productId);
+    const activeVariants = (variants || []).filter(v => !v.isDeleted);
+    
+    let showcaseImages = [];
+    const showcased = activeVariants.filter(v => v.showcase);
+    if (showcased.length > 0) {
+      showcased.forEach(v => {
+        if (v.images && v.images.length > 0) {
+          showcaseImages.push(...v.images);
+        }
+      });
+    }
+    
+    if (showcaseImages.length === 0 && activeVariants.length > 0) {
+      const firstVar = activeVariants[0];
+      if (firstVar && firstVar.images && firstVar.images.length > 0) {
+        showcaseImages = [...firstVar.images];
+      }
+    }
+    
+    showcaseImages = Array.from(new Set(showcaseImages));
+    
+    if (showcaseImages.length > 0) {
+      await ProductRepository.updateProduct(productId, { images: showcaseImages });
+    }
+  }
+
   async createVariant(productId, variantData) {
     const { color, size, sku, prices, stock, weight } = variantData;
 
@@ -85,13 +114,33 @@ export class ProductService {
     // Pattern: [ProductSKU]-[ColorHEX]-[SizeName]
     const generatedSKU = sku ? sku.trim().toUpperCase() : `${product.sku}-${colorExists.hex.replace("#", "")}-${sizeExists.name}`.toUpperCase();
 
+    const mrpPrice = product.price || 350;
+    const sellPrice = product.salePrice !== undefined && product.salePrice !== null ? product.salePrice : mrpPrice;
+    const costPrice = Math.round(sellPrice * 0.45);
+    const offerPrice = product.salePrice !== undefined && product.salePrice !== null ? product.salePrice : null;
+
+    const finalPrices = {
+      mrp: mrpPrice,
+      sellingPrice: sellPrice,
+      costPrice: costPrice,
+      offerPrice: offerPrice,
+      gstPercentage: prices?.gstPercentage || 12
+    };
+
     const variant = await ProductRepository.createVariant({
       ...variantData,
+      prices: finalPrices,
       product: productId,
-      sku: generatedSKU
+      sku: generatedSKU,
+      showcase: variantData.showcase || false
     });
 
-    return variant;
+    // Synchronize parent product showcase images
+    await this.syncProductImages(productId);
+
+    const vObj = variant.toObject ? variant.toObject() : variant;
+    vObj.price = vObj.prices?.sellingPrice || vObj.prices?.mrp || 0;
+    return vObj;
   }
 
   async getProductById(id) {
@@ -102,7 +151,13 @@ export class ProductService {
     const attributes = await ProductRepository.findAttributeValuesByProductId(id);
 
     const productObj = product.toObject();
-    productObj.variants = variants;
+    productObj.variants = variants.map(v => {
+      const vObj = v.toObject ? v.toObject() : v;
+      vObj.price = vObj.prices?.sellingPrice || vObj.prices?.mrp || 0;
+      return vObj;
+    });
+    productObj.price = product.price || 350;
+    productObj.salePrice = product.salePrice || null;
     productObj.attributes = attributes.map(a => ({
       name: a.attribute.name,
       value: a.value
@@ -119,7 +174,13 @@ export class ProductService {
     const attributes = await ProductRepository.findAttributeValuesByProductId(product._id);
 
     const productObj = product.toObject();
-    productObj.variants = variants;
+    productObj.variants = variants.map(v => {
+      const vObj = v.toObject ? v.toObject() : v;
+      vObj.price = vObj.prices?.sellingPrice || vObj.prices?.mrp || 0;
+      return vObj;
+    });
+    productObj.price = product.price || 350;
+    productObj.salePrice = product.salePrice || null;
     productObj.attributes = attributes.map(a => ({
       name: a.attribute.name,
       value: a.value
@@ -138,7 +199,13 @@ export class ProductService {
         const attributes = await ProductRepository.findAttributeValuesByProductId(product._id);
 
         const prodObj = product.toObject();
-        prodObj.variants = variants;
+        prodObj.variants = variants.map(v => {
+          const vObj = v.toObject ? v.toObject() : v;
+          vObj.price = vObj.prices?.sellingPrice || vObj.prices?.mrp || 0;
+          return vObj;
+        });
+        prodObj.price = product.price || 350;
+        prodObj.salePrice = product.salePrice || null;
         prodObj.attributes = attributes.map(a => ({
           name: a.attribute.name,
           value: a.value
@@ -182,6 +249,26 @@ export class ProductService {
     }
 
     const updatedBase = await ProductRepository.updateProduct(id, updateData);
+
+    // If the base price or sale price was updated, sync all variant prices
+    if (updateData.price !== undefined || updateData.salePrice !== undefined) {
+      const variants = await ProductRepository.findVariantsByProductId(id);
+      const mrpPrice = updateData.price !== undefined ? updateData.price : (product.price || 350);
+      const rawSalePrice = updateData.salePrice !== undefined ? updateData.salePrice : product.salePrice;
+      const sellPrice = rawSalePrice !== undefined && rawSalePrice !== null ? rawSalePrice : mrpPrice;
+      const offerPrice = rawSalePrice !== undefined && rawSalePrice !== null ? rawSalePrice : null;
+
+      for (const v of variants) {
+        v.prices = {
+          mrp: mrpPrice,
+          sellingPrice: sellPrice,
+          costPrice: Math.round(sellPrice * 0.45),
+          offerPrice: offerPrice,
+          gstPercentage: v.prices?.gstPercentage || 12
+        };
+        await v.save();
+      }
+    }
 
     // Update dynamic attributes if provided
     if (attributePairs) {
@@ -232,7 +319,12 @@ export class ProductService {
       if (!exists) throw new AppError("Invalid Size ID", 400);
     }
 
-    return await ProductRepository.updateVariant(variantId, updateData);
+    const updated = await ProductRepository.updateVariant(variantId, updateData);
+    await this.syncProductImages(variant.product);
+
+    const vObj = updated.toObject ? updated.toObject() : updated;
+    vObj.price = vObj.prices?.sellingPrice || vObj.prices?.mrp || 0;
+    return vObj;
   }
 
   async deleteVariant(variantId) {
@@ -240,6 +332,7 @@ export class ProductService {
     if (!variant) throw new AppError("Variant not found", 404);
 
     await ProductRepository.softDeleteVariant(variantId);
+    await this.syncProductImages(variant.product);
   }
 }
 

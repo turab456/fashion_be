@@ -71,6 +71,10 @@ const ProductVariantSchema = new Schema(
       min: [0, "Reserved stock cannot be negative"],
       default: 0
     },
+    showcase: {
+      type: Boolean,
+      default: false
+    },
     weight: {
       type: Number, // in grams, required for shipping calculators
       required: [true, "Variant weight is required"],
