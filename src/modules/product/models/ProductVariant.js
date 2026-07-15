@@ -111,7 +111,10 @@ const ProductVariantSchema = new Schema(
 );
 
 // Compound index to ensure uniqueness of product + color + size combination
-ProductVariantSchema.index({ product: 1, color: 1, size: 1 }, { unique: true });
+ProductVariantSchema.index(
+  { product: 1, color: 1, size: 1 },
+  { unique: true, partialFilterExpression: { isDeleted: false } }
+);
 
 // Soft delete query pre-filter hook
 ProductVariantSchema.pre(/^find/, function (next) {

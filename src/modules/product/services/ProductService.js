@@ -91,9 +91,7 @@ export class ProductService {
     
     showcaseImages = Array.from(new Set(showcaseImages));
     
-    if (showcaseImages.length > 0) {
-      await ProductRepository.updateProduct(productId, { images: showcaseImages });
-    }
+    await ProductRepository.updateProduct(productId, { images: showcaseImages });
   }
 
   async createVariant(productId, variantData) {

@@ -68,8 +68,8 @@ export class OrderService {
     }
     const taxAmount = parseFloat((subtotal * (taxRate / 100)).toFixed(2));
     
-    // Shipping: Flat 150, free shipping above 5000
-    const shippingCharge = subtotal >= 5000 ? 0 : 150;
+    // Shipping: Flat 150, free shipping above 5001
+    const shippingCharge = subtotal >= 5001 ? 0 : 150;
 
     // Coupon Discount: fetch and validate from database
     let discountAmount = 0;

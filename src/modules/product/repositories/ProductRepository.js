@@ -59,13 +59,13 @@ export class ProductRepository {
 
   async findVariantsByProductId(productId) {
     return await ProductVariant.find({ product: productId, isDeleted: false })
-      .populate("color")
+      .populate({ path: "color", populate: { path: "colorFamily" } })
       .populate("size");
   }
 
   async findVariantById(id) {
     return await ProductVariant.findById(id)
-      .populate("color")
+      .populate({ path: "color", populate: { path: "colorFamily" } })
       .populate("size");
   }
 

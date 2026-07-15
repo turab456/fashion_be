@@ -1,4 +1,4 @@
-fetch('http://localhost:5000/api/v1/marketing/campaigns/track/6a5648b366153b280e94d39e', {
+fetch('http://localhost:5001/api/v1/marketing/campaigns/track/6a5648b366153b280e94d39e', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',

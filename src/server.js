@@ -19,7 +19,7 @@ connectDB();
 // Start scheduled cron automation tasks
 startCronJobs();
 
-const port = process.env.PORT || 5000;
+const port = process.env.PORT || 5001;
 const server = app.listen(port, () => {
   logger.info(`Server is active and listening on port: ${port} [Environment: ${process.env.NODE_ENV || "development"}]`);
   logger.info(`API Playground (Swagger) is available at: http://localhost:${port}/api-docs`);
