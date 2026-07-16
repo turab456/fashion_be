@@ -155,9 +155,7 @@ export class ProductController {
     fs.writeFileSync(filepath, buffer);
 
     const relativeUrl = `/uploads/${filename}`;
-    const absoluteUrl = `${req.protocol}://${req.get("host")}${relativeUrl}`;
-
-    return sendResponse(res, 200, "Image uploaded successfully", { url: absoluteUrl });
+    return sendResponse(res, 200, "Image uploaded successfully", { url: relativeUrl });
   });
 }
 
